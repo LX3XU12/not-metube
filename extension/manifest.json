@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Not MeTube — Feed Grabber",
-  "version": "1.0.0",
-  "description": "Auto-downloads new YouTube feed videos into your Not MeTube library",
+  "version": "1.1.0",
+  "description": "Send YouTube links to Not MeTube and auto-download unwatched feed videos into your library.",
   "permissions": [
     "storage",
     "notifications",
-    "tabs"
+    "tabs",
+    "contextMenus"
   ],
   "host_permissions": [
     "https://www.youtube.com/*",
@@ -25,6 +26,16 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Not MeTube Feed Grabber"
+    "default_title": "Not MeTube Feed Grabber",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
   }
 }

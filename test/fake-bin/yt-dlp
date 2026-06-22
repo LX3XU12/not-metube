@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+// Stub yt-dlp for local testing (no YouTube needed).
+// - `--version`            → prints a version
+// - `--dump-json ... URL`  → prints canned metadata; duration parsed from ?dur=NN
+// - download (`-o FILE URL`) → copies test/sample.mp4 to FILE, prints progress
+import fs from 'fs'
+import path from 'path'
+import { fileURLToPath } from 'url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const SAMPLE = path.join(__dirname, '..', 'sample.mp4')
+const argv = process.argv.slice(2)
+
+if (argv.includes('--version')) { console.log('0.0.0-stub'); process.exit(0) }
+
+const url = argv[argv.length - 1]
+function parse(url) {
+  let dur = 200, id = 'stub'
+  try {
+    const u = new URL(url)
+    dur = Number(u.searchParams.get('dur') || 200)
+    id  = u.searchParams.get('v') || u.pathname.slice(1) || 'stub'
+  } catch {}
+  return { dur, id }
+}
+
+if (argv.includes('--dump-json')) {
+  const { dur, id } = parse(url)
+  process.stdout.write(JSON.stringify({
+    id, title: `Stub Video ${id}`, duration: dur,
+    thumbnail: null, uploader: 'Stub Channel', channel: 'Stub Channel',
+    view_count: 1234, upload_date: '20240101',
+  }))
+  process.exit(0)
+}
+
+// download mode
+const oi = argv.indexOf('-o')
+const out = oi >= 0 ? argv[oi + 1] : null
+if (!out) { console.error('no -o'); process.exit(1) }
+console.log('[download]  50.0% of 1.00MiB at 1.00MiB/s ETA 00:01')
+fs.copyFileSync(SAMPLE, out)
+console.log('[download] 100% of 1.00MiB')
+process.exit(0)
