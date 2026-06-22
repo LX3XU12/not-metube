@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "Not MeTube — Feed Grabber",
+  "version": "1.0.0",
+  "description": "Auto-downloads new YouTube feed videos into your Not MeTube library",
+  "permissions": [
+    "storage",
+    "notifications",
+    "tabs"
+  ],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "http://localhost:3001/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Not MeTube Feed Grabber"
+  }
+}

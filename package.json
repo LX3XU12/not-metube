@@ -1,0 +1,26 @@
+{
+  "name": "not-metube",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev":          "concurrently -n frontend,backend -c cyan,yellow \"vite\" \"node backend/server.js\"",
+    "dev:frontend": "vite",
+    "dev:backend":  "node backend/server.js",
+    "build":        "vite build",
+    "preview":      "vite preview",
+    "install:check": "yt-dlp --version && echo 'yt-dlp OK' || echo 'WARNING: yt-dlp not found — run: pip install yt-dlp'"
+  },
+  "dependencies": {
+    "cors":       "^2.8.5",
+    "express":    "^4.21.0",
+    "lucide-react": "^0.460.0",
+    "react":      "^18.3.1",
+    "react-dom":  "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.2",
+    "concurrently":         "^9.0.1",
+    "vite":                 "^5.4.10"
+  }
+}

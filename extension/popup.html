@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Not MeTube</title>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{width:290px;background:#0f0f0f;color:#f1f1f1;font-family:system-ui,-apple-system,sans-serif;font-size:13px;}
+    button{cursor:pointer;border:none;background:none;color:inherit;font:inherit;}
+
+    /* Header */
+    .hd{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #303030;}
+    .hd-icon{width:30px;height:30px;background:#ff0000;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;}
+    .hd-name{font-size:14px;font-weight:700;}
+    .hd-sub{font-size:10px;color:#aaa;margin-top:1px;}
+
+    /* Toggle row */
+    .sec{padding:14px 16px;border-bottom:1px solid #1e1e1e;}
+    .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+    .tl{font-weight:600;}
+    .ts{font-size:11px;color:#aaa;margin-top:2px;}
+    /* Custom toggle */
+    .tog{position:relative;width:44px;height:24px;flex-shrink:0;}
+    .tog input{opacity:0;width:0;height:0;position:absolute;}
+    .tog-track{position:absolute;inset:0;background:#333;border-radius:12px;cursor:pointer;transition:background .2s;}
+    .tog-track::after{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;background:#fff;border-radius:50%;transition:transform .2s;}
+    .tog input:checked+.tog-track{background:#ff0000;}
+    .tog input:checked+.tog-track::after{transform:translateX(20px);}
+
+    /* Server status */
+    .server-row{display:flex;align-items:center;gap:7px;margin-bottom:12px;font-size:12px;}
+    .dot{width:8px;height:8px;border-radius:50%;background:#555;flex-shrink:0;transition:background .3s;}
+    .dot.on{background:#22c55e;}
+    .dot.off{background:#ef4444;}
+
+    /* Stats grid */
+    .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+    .stat{background:#1a1a1a;border-radius:8px;padding:9px 6px;text-align:center;}
+    .stat-n{display:block;font-size:20px;font-weight:700;}
+    .stat-l{display:block;font-size:10px;color:#aaa;text-transform:uppercase;letter-spacing:.05em;margin-top:2px;}
+
+    /* Buttons */
+    .btn-red{width:100%;padding:10px;background:#ff0000;color:#fff;border-radius:8px;font-size:13px;font-weight:600;transition:background .15s;}
+    .btn-red:hover{background:#cc0000;}
+    .btn-ghost{width:100%;padding:8px;background:transparent;color:#aaa;border:1px solid #303030;border-radius:8px;font-size:12px;margin-top:8px;transition:all .15s;}
+    .btn-ghost:hover{color:#f1f1f1;border-color:#666;}
+
+    .ft{padding:10px 16px;font-size:10px;color:#444;text-align:center;border-top:1px solid #1a1a1a;}
+  </style>
+</head>
+<body>
+
+<div class="hd">
+  <div class="hd-icon">🎬</div>
+  <div>
+    <div class="hd-name">Not MeTube</div>
+    <div class="hd-sub">Feed Grabber v1.0</div>
+  </div>
+</div>
+
+<!-- Toggle -->
+<div class="sec">
+  <div class="toggle-row">
+    <div>
+      <div class="tl">Auto-download feed</div>
+      <div class="ts">Queues new videos as you browse YouTube</div>
+    </div>
+    <label class="tog">
+      <input type="checkbox" id="tog">
+      <div class="tog-track"></div>
+    </label>
+  </div>
+</div>
+
+<!-- Status + stats -->
+<div class="sec">
+  <div class="server-row">
+    <span class="dot" id="dot"></span>
+    <span id="server-label">Checking server…</span>
+  </div>
+  <div class="stats">
+    <div class="stat"><span class="stat-n" id="nq">0</span><span class="stat-l">Queued</span></div>
+    <div class="stat"><span class="stat-n" id="ns">0</span><span class="stat-l">Skipped</span></div>
+    <div class="stat"><span class="stat-n" id="ne">0</span><span class="stat-l">Errors</span></div>
+  </div>
+</div>
+
+<!-- Actions -->
+<div class="sec">
+  <button class="btn-red" id="open-app">Open Not MeTube →</button>
+  <button class="btn-ghost" id="clear">Clear statistics</button>
+</div>
+
+<div class="ft">Not affiliated with YouTube · For personal use only</div>
+
+<script src="popup.js"></script>
+</body>
+</html>
