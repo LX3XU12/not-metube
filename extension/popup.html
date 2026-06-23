@@ -46,6 +46,14 @@
     .btn-ghost{width:100%;padding:8px;background:transparent;color:#aaa;border:1px solid #303030;border-radius:8px;font-size:12px;margin-top:8px;transition:all .15s;}
     .btn-ghost:hover{color:#f1f1f1;border-color:#666;}
 
+    /* Manual send row */
+    .send-row{display:flex;gap:6px;}
+    .send-row input{flex:1;min-width:0;padding:8px 10px;background:#1a1a1a;border:1px solid #303030;border-radius:8px;color:#f1f1f1;font-size:12px;outline:none;}
+    .send-row input:focus{border-color:#ff0000;}
+    .send-row button{flex-shrink:0;padding:8px 12px;background:#ff0000;color:#fff;border-radius:8px;font-size:12px;font-weight:600;}
+    .send-row button:hover{background:#cc0000;}
+    .send-hint{font-size:10px;color:#777;margin-top:6px;}
+
     .ft{padding:10px 16px;font-size:10px;color:#444;text-align:center;border-top:1px solid #1a1a1a;}
   </style>
 </head>
@@ -84,6 +92,15 @@
     <div class="stat"><span class="stat-n" id="ns">0</span><span class="stat-l">Skipped</span></div>
     <div class="stat"><span class="stat-n" id="ne">0</span><span class="stat-l">Errors</span></div>
   </div>
+</div>
+
+<!-- Manual send -->
+<div class="sec">
+  <div class="send-row">
+    <input type="text" id="url" placeholder="Paste a YouTube link…" />
+    <button id="send">Send</button>
+  </div>
+  <div class="send-hint">Tip: right-click any YouTube video → “Send to Not MeTube”.</div>
 </div>
 
 <!-- Actions -->

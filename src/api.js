@@ -22,8 +22,9 @@ export async function requestDownload(url) {
     headers: { 'Content-Type': 'application/json' },
     body:    JSON.stringify({ url }),
   })
-  if (!res.ok) throw new Error('Download request failed')
-  return res.json()
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Download request failed'), { status: res.status, storage: data.storage })
+  return data
 }
 
 /** Returns an unsubscribe function */
@@ -39,3 +40,24 @@ export async function removeVideo(id) {
   if (!res.ok) throw new Error('Delete failed')
   return res.json()
 }
+
+export async function fetchStorage() {
+  const res = await fetch('/api/storage')
+  if (!res.ok) throw new Error('Failed to load storage')
+  return res.json()
+}
+
+async function postAction(id, action) {
+  const res = await fetch(`/api/library/${id}/${action}`, { method: 'POST' })
+  if (!res.ok) throw new Error(`${action} failed`)
+  return res.json()
+}
+
+/** Mark a video watched. */
+export const markWatched = (id) => postAction(id, 'watched')
+/** Keep a video in the main feed (recommendable again). */
+export const keepVideo   = (id) => postAction(id, 'keep')
+/** Move a video into the Saved folder. */
+export const saveVideo   = (id) => postAction(id, 'save')
+/** Delete a video and trigger a replacement download from the feed. */
+export const deleteAndReplace = (id) => postAction(id, 'delete-replace')
