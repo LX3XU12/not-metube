@@ -4,9 +4,12 @@ import React, {
 import {
   Play, Volume2, VolumeX, Heart, Trash2, Upload, Download,
   Search, Film, Zap, Clock, X, CheckCircle2, AlertCircle,
-  Loader2, Monitor, Link,
+  Loader2, Monitor, Link, Bookmark, RotateCcw, HardDrive,
 } from 'lucide-react'
-import { checkStatus, fetchLibrary, requestDownload, watchProgress, removeVideo } from './api'
+import {
+  checkStatus, fetchLibrary, fetchStorage, requestDownload, watchProgress,
+  removeVideo, markWatched, keepVideo, saveVideo, deleteAndReplace,
+} from './api'
 
 // ── Constants ──────────────────────────────────────────────────────────────
 const SHORT_LIMIT = 120 // seconds
@@ -83,14 +86,38 @@ async function buildLocalEntry(file) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════
+// POST-PLAYBACK PROMPT  (Save · Keep · Delete)
+// ══════════════════════════════════════════════════════════════════════════
+function PostPlayPrompt({ onSave, onKeep, onDelete, compact }) {
+  return (
+    <div className={`pp-prompt${compact ? ' compact' : ''}`} onClick={e => e.stopPropagation()}>
+      <div className="pp-title">Finished watching</div>
+      <div className="pp-sub">What should happen to this video?</div>
+      <div className="pp-actions">
+        <button className="pp-btn save"  onClick={onSave}>
+          <Bookmark size={18} /> <span>Save</span><small>Move to Saved</small>
+        </button>
+        <button className="pp-btn keep"  onClick={onKeep}>
+          <RotateCcw size={18} /> <span>Keep</span><small>Recommend again</small>
+        </button>
+        <button className="pp-btn del"   onClick={onDelete}>
+          <Trash2 size={18} /> <span>Delete</span><small>Remove + replace</small>
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ══════════════════════════════════════════════════════════════════════════
 // SHORT CARD
 // ══════════════════════════════════════════════════════════════════════════
-const ShortCard = forwardRef(function ShortCard({ video, isActive, onDelete, style }, ref) {
+const ShortCard = forwardRef(function ShortCard({ video, isActive, onSave, onKeep, onDeleteReplace, onWatched, style }, ref) {
   const vidRef = useRef(null)
   const [playing, setPlaying] = useState(false)
   const [muted,   setMuted]   = useState(true)
   const [liked,   setLiked]   = useState(false)
   const [pct,     setPct]     = useState(0)
+  const [ended,   setEnded]   = useState(false)
 
   useEffect(() => {
     const el = vidRef.current
@@ -99,15 +126,21 @@ const ShortCard = forwardRef(function ShortCard({ video, isActive, onDelete, sty
       el.play().then(() => setPlaying(true)).catch(() => {})
     } else {
       el.pause(); el.currentTime = 0
-      setPlaying(false); setPct(0)
+      setPlaying(false); setPct(0); setEnded(false)
     }
   }, [isActive])
 
   const togglePlay = () => {
     const el = vidRef.current
-    if (!el) return
+    if (!el || ended) return
     if (el.paused) { el.play().then(() => setPlaying(true)).catch(() => {}) }
     else           { el.pause(); setPlaying(false) }
+  }
+
+  const replay = () => {
+    const el = vidRef.current
+    setEnded(false); setPct(0)
+    if (el) { el.currentTime = 0; el.play().then(() => setPlaying(true)).catch(() => {}) }
   }
 
   return (
@@ -115,16 +148,17 @@ const ShortCard = forwardRef(function ShortCard({ video, isActive, onDelete, sty
       <video
         ref={vidRef}
         src={video.src}
-        loop playsInline muted={muted}
+        playsInline muted={muted}
         className="short-video"
         onClick={togglePlay}
         onTimeUpdate={() => {
           const el = vidRef.current
           if (el && el.duration) setPct((el.currentTime / el.duration) * 100)
         }}
+        onEnded={() => { setPlaying(false); setEnded(true); onWatched?.(video) }}
       />
 
-      {!playing && (
+      {!playing && !ended && (
         <div className="short-play-hint">
           <Play size={44} fill="white" color="white" />
         </div>
@@ -147,7 +181,7 @@ const ShortCard = forwardRef(function ShortCard({ video, isActive, onDelete, sty
           {muted ? <VolumeX size={28} /> : <Volume2 size={28} />}
           <span>{muted ? 'Unmute' : 'Mute'}</span>
         </button>
-        <button className="short-action danger" onClick={() => onDelete(video.id)}>
+        <button className="short-action danger" onClick={() => onDeleteReplace(video)}>
           <Trash2 size={28} />
           <span>Delete</span>
         </button>
@@ -156,6 +190,18 @@ const ShortCard = forwardRef(function ShortCard({ video, isActive, onDelete, sty
       <div className="short-progress">
         <div className="short-progress-fill" style={{ width: `${pct}%` }} />
       </div>
+
+      {ended && (
+        <div className="short-ended">
+          <PostPlayPrompt
+            compact
+            onSave={()   => onSave(video)}
+            onKeep={()   => { onKeep(video); replay() }}
+            onDelete={() => onDeleteReplace(video)}
+          />
+          <button className="short-replay" onClick={replay}><RotateCcw size={15} /> Replay</button>
+        </div>
+      )}
     </div>
   )
 })
@@ -163,7 +209,7 @@ const ShortCard = forwardRef(function ShortCard({ video, isActive, onDelete, sty
 // ══════════════════════════════════════════════════════════════════════════
 // SHORTS VIEW
 // ══════════════════════════════════════════════════════════════════════════
-function ShortsView({ videos, onDelete }) {
+function ShortsView({ videos, onSave, onKeep, onDeleteReplace, onWatched }) {
   const containerRef = useRef(null)
   const itemRefs     = useRef([])
   const [active, setActive] = useState(0)
@@ -207,7 +253,10 @@ function ShortsView({ videos, onDelete }) {
           key={v.id}
           video={v}
           isActive={active === i}
-          onDelete={onDelete}
+          onSave={onSave}
+          onKeep={onKeep}
+          onDeleteReplace={onDeleteReplace}
+          onWatched={onWatched}
           style={cardH ? { height: cardH } : undefined}
           ref={el => { itemRefs.current[i] = el }}
         />
@@ -246,6 +295,8 @@ function VideoCard({ video, onSelect, onDelete }) {
         )}
         <div className="card-duration">{fmtDur(video.duration)}</div>
         {video.kind === 'short' && <div className="card-kind-badge">Short</div>}
+        {video.saved && <div className="card-saved-badge"><Bookmark size={11} /> Saved</div>}
+        {video.watched && !video.saved && <div className="card-watched-badge">Watched</div>}
         <div className="card-play-overlay"><Play size={36} fill="white" color="white" /></div>
       </div>
 
@@ -344,12 +395,21 @@ function QueueView({ queue, onDismiss }) {
 // ══════════════════════════════════════════════════════════════════════════
 // VIDEO MODAL
 // ══════════════════════════════════════════════════════════════════════════
-function VideoModal({ video, onClose, onDelete }) {
+function VideoModal({ video, onClose, onSave, onKeep, onDeleteReplace, onWatched }) {
+  const vidRef = useRef(null)
+  const [ended, setEnded] = useState(false)
+
   useEffect(() => {
     const h = e => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
   }, [onClose])
+
+  const replay = () => {
+    setEnded(false)
+    const el = vidRef.current
+    if (el) { el.currentTime = 0; el.play().catch(() => {}) }
+  }
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -363,14 +423,33 @@ function VideoModal({ video, onClose, onDelete }) {
               <span className={`kind-pill ${video.kind}`}>
                 {video.kind === 'short' ? '⚡ Short' : '🎬 Long'}
               </span>
+              {video.saved && <span className="kind-pill saved">★ Saved</span>}
             </div>
           </div>
           <div className="modal-btns">
-            <button className="modal-btn del" onClick={() => { onDelete(video.id); onClose() }}><Trash2 size={18} /></button>
+            <button className="modal-btn del" onClick={() => { onDeleteReplace(video); onClose() }} title="Delete"><Trash2 size={18} /></button>
             <button className="modal-btn" onClick={onClose}><X size={20} /></button>
           </div>
         </div>
-        <video src={video.src} controls autoPlay className="modal-player" />
+        <div className="modal-stage">
+          <video
+            ref={vidRef}
+            src={video.src}
+            controls autoPlay
+            className="modal-player"
+            onEnded={() => { setEnded(true); onWatched?.(video) }}
+          />
+          {ended && (
+            <div className="modal-ended">
+              <PostPlayPrompt
+                onSave={()   => { onSave(video); onClose() }}
+                onKeep={()   => { onKeep(video); replay() }}
+                onDelete={() => { onDeleteReplace(video); onClose() }}
+              />
+              <button className="short-replay" onClick={replay}><RotateCcw size={15} /> Replay</button>
+            </div>
+          )}
+        </div>
         <div className="modal-footer">
           <span>Duration: {fmtDur(video.duration)}</span>
           <span>Added: {fmtDate(video.addedAt)}</span>
@@ -393,24 +472,48 @@ export default function App() {
   const [modal,    setModal]    = useState(null)
   const [ytUrl,    setYtUrl]    = useState('')
   const [backend,  setBackend]  = useState(null)
+  const [storage,  setStorage]  = useState(null)
   const [dragging, setDragging] = useState(false)
   const [toast,    setToast]    = useState(null)
   const fileRef = useRef(null)
 
+  // Replace the server-side portion of the library, preserving local imports
+  // (which live only in client state as blob URLs).
+  const refresh = useCallback(() => {
+    fetchLibrary().then(serverLib => {
+      setLibrary(prev => [...prev.filter(v => v.origin === 'local'), ...serverLib])
+    }).catch(() => {})
+    fetchStorage().then(setStorage).catch(() => {})
+  }, [])
+
   useEffect(() => {
     checkStatus().then(s => {
       setBackend(s)
-      if (s.ok) fetchLibrary().then(lib => setLibrary(lib)).catch(() => {})
+      if (s.storage) setStorage(s.storage)
+      if (s.ok) refresh()
     })
-  }, [])
+  }, [refresh])
+
+  // Poll so extension auto-downloads, replacements and storage usage stay live.
+  // Skip the library refresh while watching Shorts or a modal to avoid resets.
+  useEffect(() => {
+    if (!backend?.ok) return
+    const t = setInterval(() => {
+      fetchStorage().then(setStorage).catch(() => {})
+      if (view !== 'shorts' && !modal) refresh()
+    }, 5000)
+    return () => clearInterval(t)
+  }, [backend, view, modal, refresh])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return library.filter(v => !q || v.title?.toLowerCase().includes(q) || v.channelName?.toLowerCase().includes(q))
   }, [library, search])
 
-  const shorts     = useMemo(() => filtered.filter(v => v.kind === 'short'), [filtered])
-  const longs      = useMemo(() => filtered.filter(v => v.kind === 'long'),  [filtered])
+  const feed       = useMemo(() => filtered.filter(v => !v.saved), [filtered])
+  const savedList  = useMemo(() => filtered.filter(v =>  v.saved), [filtered])
+  const shorts     = useMemo(() => feed.filter(v => v.kind === 'short'), [feed])
+  const longs      = useMemo(() => feed.filter(v => v.kind === 'long'),  [feed])
   const activeJobs = queue.filter(d => !['done','error'].includes(d.status)).length
 
   const toast$ = useCallback((msg, type = 'info') => {
@@ -418,15 +521,57 @@ export default function App() {
     setTimeout(() => setToast(null), 4000)
   }, [])
 
+  const patchItem = useCallback((id, patch) => {
+    setLibrary(prev => prev.map(v => v.id === id ? { ...v, ...patch } : v))
+  }, [])
+
+  const isLocal = (v) => v.origin === 'local'
+
   const handleDelete = useCallback(async (id) => {
     const v = library.find(x => x.id === id)
     if (!v) return
-    if (v.origin !== 'local' && backend?.ok) await removeVideo(id).catch(() => {})
-    if (v.origin === 'local' && v.src?.startsWith('blob:')) URL.revokeObjectURL(v.src)
+    if (!isLocal(v) && backend?.ok) await removeVideo(id).catch(() => {})
+    if (isLocal(v) && v.src?.startsWith('blob:')) URL.revokeObjectURL(v.src)
     setLibrary(prev => prev.filter(x => x.id !== id))
     setModal(m => m?.id === id ? null : m)
     toast$(`"${v.title}" deleted`)
+    fetchStorage().then(setStorage).catch(() => {})
   }, [library, backend, toast$])
+
+  // ── Post-playback actions ─────────────────────────────────────────────
+  const handleWatched = useCallback((v) => {
+    patchItem(v.id, { watched: true })
+    if (!isLocal(v) && backend?.ok) markWatched(v.id).catch(() => {})
+  }, [backend, patchItem])
+
+  const handleSave = useCallback(async (v) => {
+    patchItem(v.id, { saved: true, watched: true })
+    if (!isLocal(v) && backend?.ok) {
+      const r = await saveVideo(v.id).catch(() => null)
+      if (r?.item) patchItem(v.id, r.item)
+    }
+    toast$(`Saved "${v.title}"`, 'success')
+  }, [backend, patchItem, toast$])
+
+  const handleKeep = useCallback((v) => {
+    patchItem(v.id, { watched: false, saved: false })
+    if (!isLocal(v) && backend?.ok) keepVideo(v.id).catch(() => {})
+    toast$(`Kept "${v.title}" in your feed`)
+  }, [backend, patchItem, toast$])
+
+  const handleDeleteReplace = useCallback(async (v) => {
+    if (isLocal(v) && v.src?.startsWith('blob:')) URL.revokeObjectURL(v.src)
+    setLibrary(prev => prev.filter(x => x.id !== v.id))
+    setModal(m => m?.id === v.id ? null : m)
+    if (!isLocal(v) && backend?.ok) {
+      await deleteAndReplace(v.id).catch(() => {})
+      setTimeout(refresh, 2000)
+      toast$(`Deleted "${v.title}" — fetching a replacement`)
+    } else {
+      toast$(`Deleted "${v.title}"`)
+    }
+    fetchStorage().then(setStorage).catch(() => {})
+  }, [backend, refresh, toast$])
 
   const handleDownload = useCallback(async () => {
     const url = ytUrl.trim()
@@ -434,10 +579,11 @@ export default function App() {
     if (!isYouTubeUrl(url))  { toast$('Not a valid YouTube URL', 'error'); return }
     if (!backend?.ok)        { toast$('Backend offline — start the server first', 'error'); return }
     if (!backend?.ytdlp)     { toast$('yt-dlp not found — run: pip install yt-dlp', 'error'); return }
+    if (storage?.full)       { toast$('Storage cap reached (5 GB) — downloads paused', 'error'); return }
 
     let dlId
     try { const r = await requestDownload(url); dlId = r.downloadId }
-    catch { toast$('Could not reach backend', 'error'); return }
+    catch (e) { toast$(e.status === 507 ? 'Storage cap reached (5 GB) — downloads paused' : 'Could not reach backend', 'error'); return }
 
     setYtUrl(''); setView('queue')
     setQueue(prev => [{ id: dlId, url, status: 'queued', percent: 0, title: null, thumbnail: null }, ...prev])
@@ -451,6 +597,7 @@ export default function App() {
         if (ev.type === 'complete') {
           setLibrary(p => [ev.entry, ...p])
           toast$(`"${ev.entry.title}" downloaded!`, 'success')
+          fetchStorage().then(setStorage).catch(() => {})
           unsub()
           return { ...d, status: 'done', title: ev.entry.title, filesize: ev.entry.filesize }
         }
@@ -511,13 +658,15 @@ export default function App() {
         <div className="sidebar-pills">
           {backend && !backend.ok && <div className="spill error"><AlertCircle size={13} /> Backend offline</div>}
           {backend?.ok && !backend.ytdlp && <div className="spill warn"><AlertCircle size={13} /> yt-dlp missing</div>}
+          {storage?.full && <div className="spill error"><AlertCircle size={13} /> Storage full — paused</div>}
         </div>
 
         <nav className="sidebar-nav">
           {[
-            { key:'browse', icon:<Film size={17} />,     label:'Browse',      count: library.length },
-            { key:'shorts', icon:<Zap size={17} />,      label:'Shorts',      count: library.filter(v=>v.kind==='short').length },
-            { key:'long',   icon:<Clock size={17} />,    label:'Long videos', count: library.filter(v=>v.kind==='long').length },
+            { key:'browse', icon:<Film size={17} />,     label:'Browse',      count: feed.length },
+            { key:'shorts', icon:<Zap size={17} />,      label:'Shorts',      count: shorts.length },
+            { key:'long',   icon:<Clock size={17} />,    label:'Long videos', count: longs.length },
+            { key:'saved',  icon:<Bookmark size={17} />, label:'Saved',       count: savedList.length },
             { key:'queue',  icon:<Download size={17} />, label:'Downloads',   count: activeJobs, pulse: true },
           ].map(({ key, icon, label, count, pulse }) => (
             <button key={key} className={`nav-item${view===key?' active':''}`} onClick={() => setView(key)}>
@@ -527,10 +676,25 @@ export default function App() {
           ))}
         </nav>
 
+        {storage && (
+          <div className="storage-box">
+            <div className="storage-head">
+              <span className="storage-label"><HardDrive size={13} /> Storage</span>
+              <span className="storage-val">{fmtBytes(storage.used) || '0 B'} / {fmtBytes(storage.cap)}</span>
+            </div>
+            <div className="storage-track">
+              <div
+                className={`storage-fill${storage.full ? ' full' : ''}`}
+                style={{ width: `${Math.min(100, (storage.used / storage.cap) * 100)}%` }}
+              />
+            </div>
+          </div>
+        )}
+
         <div className="sidebar-stats">
           <div><span className="stat-n">{library.length}</span><span className="stat-l">total</span></div>
-          <div><span className="stat-n">{library.filter(v=>v.kind==='short').length}</span><span className="stat-l">shorts</span></div>
-          <div><span className="stat-n">{library.filter(v=>v.kind==='long').length}</span><span className="stat-l">long</span></div>
+          <div><span className="stat-n">{shorts.length}</span><span className="stat-l">shorts</span></div>
+          <div><span className="stat-n">{savedList.length}</span><span className="stat-l">saved</span></div>
         </div>
       </aside>
 
@@ -539,7 +703,7 @@ export default function App() {
         {view !== 'shorts' && (
           <div className="content-bar">
             <h2 className="content-title">
-              {{ browse:'Browse', long:'Long Videos', queue:'Downloads' }[view]}
+              {{ browse:'Browse', long:'Long Videos', saved:'Saved', queue:'Downloads' }[view]}
             </h2>
             {view !== 'queue' && (
               <div className="search-box">
@@ -551,13 +715,23 @@ export default function App() {
           </div>
         )}
 
-        {view === 'browse' && <GridView videos={filtered} onSelect={setModal} onDelete={handleDelete} emptyTitle="Your library is empty" emptySub="Paste a YouTube URL above, or drag & drop video files anywhere" />}
-        {view === 'shorts' && <ShortsView videos={shorts} onDelete={handleDelete} />}
-        {view === 'long'   && <GridView videos={longs} onSelect={setModal} onDelete={handleDelete} emptyTitle="No long videos yet" emptySub="Videos 2 minutes or longer will appear here" />}
+        {view === 'browse' && <GridView videos={feed}      onSelect={setModal} onDelete={handleDelete} emptyTitle="Your library is empty" emptySub="Paste a YouTube URL above, or drag & drop video files anywhere" />}
+        {view === 'shorts' && <ShortsView videos={shorts} onSave={handleSave} onKeep={handleKeep} onDeleteReplace={handleDeleteReplace} onWatched={handleWatched} />}
+        {view === 'long'   && <GridView videos={longs}     onSelect={setModal} onDelete={handleDelete} emptyTitle="No long videos yet" emptySub="Videos 2 minutes or longer will appear here" />}
+        {view === 'saved'  && <GridView videos={savedList} onSelect={setModal} onDelete={handleDelete} emptyTitle="Nothing saved yet" emptySub="Pick “Save” after a video finishes to keep it here" />}
         {view === 'queue'  && <QueueView queue={queue} onDismiss={id => setQueue(prev => prev.filter(d => d.id !== id))} />}
       </main>
 
-      {modal && <VideoModal video={modal} onClose={() => setModal(null)} onDelete={handleDelete} />}
+      {modal && (
+        <VideoModal
+          video={modal}
+          onClose={() => setModal(null)}
+          onSave={handleSave}
+          onKeep={handleKeep}
+          onDeleteReplace={handleDeleteReplace}
+          onWatched={handleWatched}
+        />
+      )}
 
       {toast && (
         <div className={`toast ${toast.type}`}>

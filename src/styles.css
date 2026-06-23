@@ -380,11 +380,18 @@ body { background: var(--bg); color: var(--text); }
 .kind-pill { padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
 .kind-pill.short { background: var(--pink-dim); color: var(--pink); }
 .kind-pill.long  { background: var(--blue-dim);  color: var(--blue); }
+.kind-pill.saved { background: rgba(245,158,11,.16); color: var(--yellow); }
 .modal-btns { display: flex; gap: 8px; flex-shrink: 0; }
 .modal-btn { padding: 8px; border-radius: 8px; color: var(--muted); transition: all .15s; }
 .modal-btn:hover { background: var(--s2); color: var(--text); }
 .modal-btn.del:hover { color: #ef4444; background: rgba(239,68,68,.1); }
+.modal-stage { position: relative; background: #000; }
 .modal-player { width: 100%; max-height: 65vh; background: #000; display: block; }
+.modal-ended {
+  position: absolute; inset: 0; z-index: 4;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: rgba(0,0,0,.78); backdrop-filter: blur(3px);
+}
 .modal-footer {
   display: flex; gap: 16px; flex-wrap: wrap;
   padding: 12px 20px; font-size: 11px; color: var(--muted);
@@ -419,11 +426,69 @@ body { background: var(--bg); color: var(--text); }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* ════════════════════════ STORAGE METER ════════════════════════════════ */
+.storage-box { padding: 12px 14px; border-top: 1px solid var(--border); }
+.storage-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
+.storage-label { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.storage-val { font-size: 11px; color: var(--muted); }
+.storage-track { height: 6px; background: var(--s2); border-radius: 3px; overflow: hidden; }
+.storage-fill { height: 100%; background: var(--blue); border-radius: 3px; transition: width .4s ease; }
+.storage-fill.full { background: var(--red); }
+
+/* ════════════════════════ POST-PLAYBACK PROMPT ═════════════════════════ */
+.pp-prompt {
+  background: var(--s1); border: 1px solid var(--border); border-radius: 16px;
+  padding: 22px 24px; text-align: center; width: min(420px, 90%);
+  box-shadow: 0 12px 50px rgba(0,0,0,.6);
+}
+.pp-prompt.compact { padding: 16px; width: min(300px, 88%); }
+.pp-title { font-size: 17px; font-weight: 700; }
+.pp-sub { font-size: 12px; color: var(--muted); margin-top: 4px; margin-bottom: 16px; }
+.pp-prompt.compact .pp-title { font-size: 15px; }
+.pp-prompt.compact .pp-sub { margin-bottom: 12px; }
+.pp-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.pp-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 12px 6px; border-radius: 11px; border: 1px solid var(--border);
+  background: var(--s2); color: var(--text); transition: all .15s;
+}
+.pp-btn span { font-size: 13px; font-weight: 600; }
+.pp-btn small { font-size: 9.5px; color: var(--muted); }
+.pp-btn.save:hover { border-color: var(--yellow); color: var(--yellow); background: rgba(245,158,11,.1); }
+.pp-btn.keep:hover { border-color: var(--blue);   color: var(--blue);   background: var(--blue-dim); }
+.pp-btn.del:hover  { border-color: #ef4444;       color: #ef4444;       background: rgba(239,68,68,.1); }
+.pp-btn.save:hover small, .pp-btn.keep:hover small, .pp-btn.del:hover small { color: inherit; opacity: .8; }
+
+.short-ended {
+  position: absolute; inset: 0; z-index: 5;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background: rgba(0,0,0,.7); backdrop-filter: blur(3px);
+}
+.short-replay {
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 14px; border-radius: 20px; font-size: 12px; font-weight: 600;
+  background: rgba(255,255,255,.12); color: #fff; transition: background .15s;
+}
+.short-replay:hover { background: rgba(255,255,255,.22); }
+
+/* ════════════════════════ CARD BADGES ══════════════════════════════════ */
+.card-saved-badge {
+  position: absolute; top: 6px; left: 6px;
+  display: flex; align-items: center; gap: 4px;
+  background: rgba(245,158,11,.92); color: #1a1a1a;
+  padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 700;
+}
+.card-watched-badge {
+  position: absolute; top: 6px; left: 6px;
+  background: rgba(0,0,0,.82); color: rgba(255,255,255,.85);
+  padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 600;
+}
+
 /* Responsive */
 @media (max-width: 760px) {
   .sidebar { width: 56px; min-width: 56px; }
   .brand-name, .brand-tagline, .sidebar-import,
-  .sidebar-pills, .nav-item span, .sidebar-stats { display: none; }
+  .sidebar-pills, .nav-item span, .sidebar-stats, .storage-box { display: none; }
   .nav-item { justify-content: center; padding: 12px; gap: 0; }
   .video-grid { grid-template-columns: 1fr 1fr; }
   .content-bar { padding: 12px 16px; }

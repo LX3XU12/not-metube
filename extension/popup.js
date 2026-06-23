@@ -36,6 +36,24 @@ togEl.addEventListener('change', async () => {
   if (r) togEl.checked = r.enabled
 })
 
+const urlEl  = document.getElementById('url')
+const sendEl = document.getElementById('send')
+
+async function sendUrl() {
+  const url = urlEl.value.trim()
+  if (!url) return
+  sendEl.disabled = true
+  sendEl.textContent = '…'
+  const r = await chrome.runtime.sendMessage({ type: 'DOWNLOAD_URL', url }).catch(() => null)
+  sendEl.disabled = false
+  sendEl.textContent = r?.ok ? 'Sent ✓' : 'Failed'
+  if (r?.ok) { urlEl.value = ''; init() }
+  setTimeout(() => { sendEl.textContent = 'Send' }, 1500)
+}
+
+sendEl.addEventListener('click', sendUrl)
+urlEl.addEventListener('keydown', e => { if (e.key === 'Enter') sendUrl() })
+
 document.getElementById('open-app').addEventListener('click', () => {
   chrome.tabs.create({ url: 'http://localhost:5173' })
 })
